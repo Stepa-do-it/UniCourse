@@ -1,0 +1,26 @@
+import express from "express";
+import cors from "cors";
+import { authRouter } from "./modules/auth/routes.js";
+import { usersRouter } from "./modules/users/routes.js";
+import { coursesRouter } from "./modules/courses/routes.js";
+import { assignmentsRouter } from "./modules/assignments/routes.js";
+import { learningRouter } from "./modules/learning/routes.js";
+import { testingRouter } from "./modules/testing/routes.js";
+import { resultsRouter } from "./modules/results/routes.js";
+import { uploadsRouter } from "./modules/uploads/routes.js";
+import { errorHandler } from "./middleware/error.js";
+
+export const app = express();
+app.use(cors({ origin: process.env.FRONTEND_URL?.split(",") || ["http://localhost:5173"], credentials: false }));
+app.use(express.json({ limit: "1mb" }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, service: "unicourse-api" }));
+app.use("/api/auth", authRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/courses", coursesRouter);
+app.use("/api/assignments", assignmentsRouter);
+app.use("/api/learning", learningRouter);
+app.use("/api/testing", testingRouter);
+app.use("/api/results", resultsRouter);
+app.use("/api/uploads", uploadsRouter);
+app.use((_req, res) => res.status(404).json({ message: "Маршрут не найден" }));
+app.use(errorHandler);
