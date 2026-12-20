@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  MANAGER
+  EMPLOYEE
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  PASSED
+  FAILED
+}
+
+model Organization {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  users     User[]
+  courses   Course[]
+
+  @@map("organization")
+}
+
+model User {
+  id             BigInt       @id @default(autoincrement())
+  organizationId BigInt       @map("organization_id")
+  fullName       String       @map("full_name") @db.VarChar(200)
+  email          String       @db.VarChar(320)
+  passwordHash   String       @map("password_hash")
+  role           UserRole
+  isActive       Boolean      @default(true) @map("is_active")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments    CourseAssignment[]
+  createdCourses Course[]     @relation("CourseCreator")
+
+  @@unique([organizationId, email])
+  @@index([organizationId, role])
+  @@map("app_user")
+}
+
+model Course {
+  id             BigInt          @id @default(autoincrement())
+  organizationId BigInt          @map("organization_id")
+  createdById    BigInt          @map("created_by_id")
+  title          String          @db.VarChar(200)
+  description    String?
+  coverImageUrl  String?         @map("cover_image_url")
+  status         CourseStatus    @default(DRAFT)
+  passingScore   Int             @default(80) @map("passing_score")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation("CourseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  blocks         CourseBlock[]
+  test           Test?
+  assignments    CourseAssignment[]
+
+  @@index([organizationId, status])
+  @@map("course")
+}
+
+model CourseBlock {
+  id        BigInt   @id @default(autoincrement())
+  courseId  BigInt   @map("course_id")
+  title     String   @db.VarChar(200)
+  content   String
+  imageUrl  String?  @map("image_url")
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress  BlockProgress[]
+
+  @@unique([courseId, position])
+  @@index([courseId])
+  @@map("course_block")
+}
+
+model CourseAssignment {
+  id          BigInt           @id @default(autoincrement())
+  courseId    BigInt           @map("course_id")
+  userId      BigInt           @map("user_id")
+  status      AssignmentStatus @default(ASSIGNED)
+  assignedAt  DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  dueAt       DateTime?        @map("due_at") @db.Timestamptz(6)
+  completedAt DateTime?        @map("completed_at") @db.Timestamptz(6)
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  progress    BlockProgress[]
+  attempts    TestAttempt[]
+
+  @@unique([courseId, userId])
+  @@index([userId, status])
+  @@index([dueAt])
+  @@map("course_assignment")
+}
+
+model BlockProgress {
+  assignmentId BigInt           @map("assignment_id")
+  blockId      BigInt           @map("block_id")
+  completedAt  DateTime         @default(now()) @map("completed_at") @db.Timestamptz(6)
+  assignment   CourseAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  block        CourseBlock      @relation(fields: [blockId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, blockId])
+  @@map("block_progress")
+}
+
+model Test {
+  id        BigInt     @id @default(autoincrement())
+  courseId  BigInt     @unique @map("course_id")
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  TestAttempt[]
+
+  @@map("test")
+}
+
+model Question {
+  id       BigInt         @id @default(autoincrement())
+  testId   BigInt         @map("test_id")
+  text     String
+  position Int
+  test     Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+  options  AnswerOption[]
+  answers  AttemptAnswer[]
+
+  @@unique([testId, position])
+  @@map("question")
+}
+
+model AnswerOption {
+  id         BigInt          @id @default(autoincrement())
+  questionId BigInt          @map("question_id")
+  text       String
+  isCorrect  Boolean         @default(false) @map("is_correct")
+  question   Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers    AttemptAnswer[]
+
+  @@index([questionId])
+  @@map("answer_option")
+}
+
+model TestAttempt {
+  id           BigInt           @id @default(autoincrement())
+  assignmentId BigInt           @map("assignment_id")
+  testId       BigInt           @map("test_id")
+  score        Int?
+  status       AttemptStatus    @default(IN_PROGRESS)
+  startedAt    DateTime         @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt  DateTime?        @map("completed_at") @db.Timestamptz(6)
+  assignment   CourseAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  test         Test             @relation(fields: [testId], references: [id], onDelete: Restrict)
+  answers      AttemptAnswer[]
+
+  @@index([assignmentId, startedAt(sort: Desc)])
+  @@map("test_attempt")
+}
+
+model AttemptAnswer {
+  attemptId       BigInt       @map("attempt_id")
+  questionId      BigInt       @map("question_id")
+  selectedOptionId BigInt      @map("selected_option_id")
+  isCorrect       Boolean      @map("is_correct")
+  attempt         TestAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question        Question     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption  AnswerOption @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@id([attemptId, questionId])
+  @@map("attempt_answer")
+}

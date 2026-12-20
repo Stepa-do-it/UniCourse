@@ -1,0 +1,3 @@
+export type User = { id: string; organizationId: string; fullName: string; email: string; role: "MANAGER" | "EMPLOYEE" };
+export type CourseSummary = { id:string; title:string; description:string; coverImageUrl?:string|null; status:string; passingScore:number; _count:{blocks:number;assignments:number}; test?:{_count:{questions:number}} | null };
+export type Assignment = { id:string; status:string; dueAt:string|null; completedAt:string|null; deadlineExpired?:boolean; progressPercent?:number; lastScore?:number|null; course:{id:string;title:string;description:string;coverImageUrl?:string|null;passingScore:number;_count?:{blocks:number};test?:{_count?:{questions:number}}|null}; progress?:Array<{blockId:string}>; attempts?:Array<{score:number;status:string}> };
